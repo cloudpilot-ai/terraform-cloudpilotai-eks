@@ -4,7 +4,7 @@ terraform {
   required_providers {
     cloudpilotai = {
       source  = "cloudpilot-ai/cloudpilotai"
-      version = ">= 0.7.0"
+      version = ">= 0.8.0"
     }
   }
 }
@@ -169,6 +169,8 @@ module "cloudpilotai_eks" {
   wa_enable_node_agent       = true
 
   wa_enable_new_workloads_proactive_update         = false
+  wa_max_recommendation_concurrency                = 5
+  wa_recommendation_failure_grace_hours            = 12
   wa_limiter_quota_per_window                      = 5
   wa_limiter_burst                                 = 10
   wa_limiter_window_seconds                        = 30
@@ -232,6 +234,8 @@ module "cloudpilotai_eks" {
       startup_boost_enabled                    = true
       startup_boost_recommendation_policy_name = "cost-savings"
       startup_boost_update_resources           = ["memory"]
+      startup_boost_min_boost_duration         = "5m"
+      startup_boost_min_ready_duration         = "30s"
       in_place_fallback_reason_policies = {
         JVMHeapDrift = "hold"
       }

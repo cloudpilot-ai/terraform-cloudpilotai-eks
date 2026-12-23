@@ -25,7 +25,7 @@ The module covers the AWS/EKS fields that the CloudPilot AI frontend explicitly 
 
 ## Prerequisites
 
-This migration flow targets module v0.6.0 and provider v0.7.0 with server v1.36.4. The module and provider versions are release candidates and not yet published. Use a local provider build and pass `--module-source ../..` when validating this checkout before publication.
+This checkout targets provider v0.8.0. Use a local provider build and pass `--module-source ../..` when validating this checkout before publication.
 
 - [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.5
 - [Python 3](https://www.python.org/downloads/) for the migration script
@@ -100,6 +100,8 @@ Run the migration script:
 python3 scripts/generated_to_module.py --input generated.tf
 ```
 
+The converter removes deprecated startup multipliers. If a policy enables startup boost without a dedicated recommendation policy, migrate it and regenerate the import configuration first. The converter will stop before writing either output file in this case.
+
 By default it writes:
 
 - `module.generated.tf`
@@ -109,7 +111,7 @@ What the script does:
 
 - converts the discovered provider resource config into `module "cloudpilotai_eks" { source = "cloudpilot-ai/eks/cloudpilotai" ... }`
 - preserves `cloudpilotai_eks_cluster.cluster_setting` when the generated config already uses the nested form, and folds legacy standalone `cloudpilotai_cluster_setting` blocks into the same module input
-- maps Workload Autoscaler settings into module inputs like `wa_storage_class` and `wa_enable_node_agent`
+- maps Workload Autoscaler settings to module inputs including `wa_max_recommendation_concurrency` and `wa_recommendation_failure_grace_hours`
 - preserves the discovered values from `generated.tf`, including null command fields and nested nulls in Memory Extension, disk policies, NodePool policies, and Workload Autoscaler policies
 - preserves released server v1.36.4 fields, including cluster cooldown/Spot strategy, Memory Extension, NRI swap, job optimization, dynamic EBS sizing, JVM bounds, and startup boost settings
 - omits maintenance mode, Saving Report baseline timestamps, and unreleased memory request estimation settings from cluster settings

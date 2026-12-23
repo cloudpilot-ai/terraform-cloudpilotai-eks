@@ -388,6 +388,6 @@ unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 
 ## Provider Version Requirement
 
-This example requires `cloudpilot-ai/cloudpilotai` provider `>= 0.7.0` and targets module v0.6.0. Both versions are release candidates and have not been published yet.
+This example requires `cloudpilot-ai/cloudpilotai` provider `>= 0.8.0`.
 
-Before publication, use `source = "../.."` with the local provider build. Set `TF_CLI_CONFIG_FILE` to an isolated CLI configuration containing `dev_overrides` for that build and a filesystem mirror advertising provider v0.7.0, then run `terraform init -backend=false` and `terraform validate`. A normal registry initialization cannot resolve v0.7.0 until it is published. After publication, use the registry provider with a normal `terraform init`.
+Before publication, use `source = "../.."` with the local provider build. Set `TF_CLI_CONFIG_FILE` to an isolated CLI configuration containing `dev_overrides` for that build and a filesystem mirror advertising provider v0.8.0, then run `terraform init -backend=false` and `terraform validate`. A normal registry initialization cannot resolve v0.8.0 until it is published. After publication, use the registry provider with a normal `terraform init`.

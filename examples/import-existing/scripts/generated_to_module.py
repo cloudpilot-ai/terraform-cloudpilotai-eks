@@ -163,6 +163,37 @@ def transform_cluster_setting_body(body: str | None) -> str | None:
     ])
 
 
+def migrate_startup_policies(chunk: str) -> str:
+    """Read generated policy attributes, leaving nested labels and schedules intact."""
+    lines = []
+    depth = 0
+    enabled = has_policy = False
+    for line in chunk.splitlines(keepends=True):
+        # Terraform emits one attribute per line. Object boundaries can share
+        # a line, so check the closing policy before opening its neighbour.
+        if depth == 1 and line.lstrip().startswith("}"):
+            if enabled and not has_policy:
+                raise ValueError(
+                    "Enabled startup boost needs startup_boost_recommendation_policy_name. "
+                    "Migrate to a dedicated startup policy and regenerate the import configuration."
+                )
+            enabled = has_policy = False
+        if depth == 1:
+            field = re.match(r'^\s+(startup_boost_\w+)\s*=\s*(.*)$', line)
+            if field:
+                key, value = field.groups()
+                if key in ("startup_boost_multiplier_cpu", "startup_boost_multiplier_memory"):
+                    continue
+                if key == "startup_boost_enabled":
+                    enabled = value.strip() == "true"
+                if key == "startup_boost_recommendation_policy_name":
+                    has_policy = value.strip() != "null" and bool(value.strip().strip('"').strip())
+        syntax = re.sub(r'"(?:\\.|[^"\\])*"|#.*', "", line)
+        depth += syntax.count("{") - syntax.count("}")
+        lines.append(line)
+    return "".join(lines)
+
+
 def transform_wa_body(body: str) -> tuple[list[str], bool]:
     output: list[str] = []
     chunks = split_top_level_chunks(body)
@@ -171,6 +202,8 @@ def transform_wa_body(body: str) -> tuple[list[str], bool]:
         "storage_class": "wa_storage_class",
         "enable_node_agent": "wa_enable_node_agent",
         "enable_new_workloads_proactive_update": "wa_enable_new_workloads_proactive_update",
+        "max_recommendation_concurrency": "wa_max_recommendation_concurrency",
+        "recommendation_failure_grace_hours": "wa_recommendation_failure_grace_hours",
         "limiter_quota_per_window": "wa_limiter_quota_per_window",
         "limiter_burst": "wa_limiter_burst",
         "limiter_window_seconds": "wa_limiter_window_seconds",
@@ -194,6 +227,8 @@ def transform_wa_body(body: str) -> tuple[list[str], bool]:
         ):
             continue
 
+        if key == "autoscaling_policies":
+            chunk = migrate_startup_policies(chunk)
         if key in key_map:
             output.append(rewrite_top_level_scalar(key_map[key], value))
             continue
@@ -298,7 +333,11 @@ def main() -> int:
     cluster_setting_body = extract_resource_block(text, "cloudpilotai_cluster_setting")
     cluster_id = extract_import_id(text, "cloudpilotai_eks_cluster")
 
-    module_text = build_module_file(cluster_body, cluster_setting_body, wa_body, args.module_source)
+    try:
+        module_text = build_module_file(cluster_body, cluster_setting_body, wa_body, args.module_source)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
     output_path = pathlib.Path(args.output)
     output_path.write_text(module_text)
 
