@@ -26,7 +26,7 @@ The module covers the AWS/EKS fields that the CloudPilot AI frontend explicitly 
 
 ## Prerequisites
 
-This example targets module v0.6.0, provider v0.7.0, and server v1.36.4. The module and provider versions are release candidates and are not yet published; use a local module source and the local provider build containing [provider PR #44](https://github.com/cloudpilot-ai/terraform-provider-cloudpilotai/pull/44) before publication. Memory Extension uses AL2023 nodes; the enabled NRI swap example requires EKS 1.34 or later. Remove those optional blocks when they do not match the target cluster. All names and policy values are illustrative.
+This checkout targets provider v0.8.0. Until that release is published, use a local module source and the matching local provider build. Older providers cannot accept the new resource arguments even when their values are null. Memory Extension uses AL2023 nodes; the enabled NRI swap example requires EKS 1.34 or later. Remove those optional blocks when they do not match the target cluster. All names and policy values are illustrative.
 
 - [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.0
 - [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) configured with EKS permissions

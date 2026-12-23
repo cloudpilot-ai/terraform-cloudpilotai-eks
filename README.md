@@ -4,7 +4,7 @@ Terraform module for deploying [CloudPilot AI](https://cloudpilot.ai/) Node Auto
 
 ## Release preparation
 
-Module v0.6.0 targets provider v0.7.0 and server v1.36.4. These versions are release candidates and have not been published yet. Until publication, use this module checkout as a local `source` with a locally built provider containing [provider PR #44](https://github.com/cloudpilot-ai/terraform-provider-cloudpilotai/pull/44). Registry examples below are intended for use after the releases are published.
+This checkout targets provider v0.8.0. Until that release is published, use a local module source and the matching local provider build. Older providers cannot accept the new resource arguments even when their values are null.
 
 ## Registry Support
 
@@ -244,9 +244,42 @@ module "cloudpilotai_eks" {
 }
 ```
 
+## Workload Autoscaler upgrade
+
+Use provider v0.8.0 or later with a server and controller that support the new settings. Update the Workload Autoscaler CRDs before upgrading the controller. This module passes settings to the provider and does not update installed CRDs.
+
+For each policy with `startup_boost_enabled = true`, set `startup_boost_recommendation_policy_name` to a dedicated policy different from the steady and scheduled policies. The deprecated `startup_boost_multiplier_cpu` and `startup_boost_multiplier_memory` inputs are accepted for migration. The provider ignores them and never applies them on top of a policy. If an enabled boost relies only on multipliers, migrate it before upgrading. Review a fresh plan after removing the obsolete keys.
+
+| Input | Behavior |
+| --- | --- |
+| `wa_max_recommendation_concurrency` | Integer from 1 to 25. The default `null` leaves the server setting unmanaged. |
+| `wa_recommendation_failure_grace_hours` | Integer from 0 to 72. Zero disables reuse after query failures. The default `null` leaves the setting unmanaged. |
+| `autoscaling_policies[].recommendation_schedules` | Ordered rules with `name`, a five-field cron `schedule` with an explicit time zone, and a positive `duration`. Optionally set `recommendation_policy_name` and `use_relative_history_data`. Later matching rules take precedence. |
+| `autoscaling_policies[].target_refs[].uid` | Optional workload UID for a specific target. |
+| `enable_proactive[]`, `disable_proactive[]` | Filter CPU and memory independently with `cpu_hpa_states` and `memory_hpa_states`. Allowed states are `compatible`, `paused`, `none`, and `unknown`. |
+
+For example, a policy can change its steady recommendation during a peak period without changing startup behavior. The named policies must exist or be managed in the same configuration.
+
+```hcl
+autoscaling_policies = [{
+  name                                     = "example-app"
+  recommendation_policy_name               = "steady"
+  startup_boost_enabled                    = true
+  startup_boost_recommendation_policy_name = "startup"
+  startup_boost_update_resources           = ["cpu"]
+  recommendation_schedules = [{
+    name                       = "morning"
+    schedule                   = "TZ=UTC 0 9 * * 1-5"
+    duration                   = "2h"
+    recommendation_policy_name = "peak"
+    use_relative_history_data  = true
+  }]
+}]
+```
+
 ## Server v1.36.4 fields and null values
 
-Provider v0.7.0 is required for these fields; use the local release candidate build until it is published. The module passes nested objects directly to the provider, including the following released configuration:
+The module also supports the following settings introduced with server v1.36.4.
 
 | Module input | Supported fields |
 |--------------|------------------|
@@ -363,6 +396,8 @@ Maintenance mode and Saving Report baseline timestamps are outside this module's
 | `wa_storage_class` | StorageClass for VictoriaMetrics persistent volume | `string` | `""` |
 | `wa_enable_node_agent` | Enable Node Agent DaemonSet | `bool` | `true` |
 | `wa_enable_new_workloads_proactive_update` | Enable proactive update automatically for new workloads | `bool` | `false` |
+| `wa_max_recommendation_concurrency` | Concurrent recommendation evaluations (1–25) | `number` | `null` |
+| `wa_recommendation_failure_grace_hours` | Recommendation reuse after query failures (0–72 hours) | `number` | `null` |
 | `wa_limiter_quota_per_window` | Workload Autoscaler limiter quota per window | `number` | `5` |
 | `wa_limiter_burst` | Workload Autoscaler limiter burst | `number` | `10` |
 | `wa_limiter_window_seconds` | Workload Autoscaler limiter window in seconds | `number` | `30` |
@@ -406,7 +441,7 @@ terraform {
   required_providers {
     cloudpilotai = {
       source  = "cloudpilot-ai/cloudpilotai"
-      version = ">= 0.7.0"
+      version = ">= 0.8.0"
     }
   }
 }
@@ -426,7 +461,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 terraform fmt -check -recursive
 ```
 
-Template tests evaluate the module locals with Terraform and OpenTofu when installed, using temporary directories. For provider validation before v0.7.0 is published, use an isolated CLI configuration with a development override and local provider mirror, then run `init -backend=false` and `validate` against a temporary root pointing at this module. These checks do not apply infrastructure changes.
+Template tests evaluate the module locals with Terraform and OpenTofu when installed, using temporary directories. For provider validation before v0.8.0 is published, use an isolated CLI configuration with a development override and local provider mirror, then run `init -backend=false` and `validate` against a temporary root pointing at this module. These checks do not apply infrastructure changes.
 
 ## License
 
